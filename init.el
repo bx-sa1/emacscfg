@@ -327,7 +327,7 @@
   :bind (:map flymake-mode-map
               ("M-g C-N" . flymake-goto-next-error)
               ("M-g C-P" . flymake-goto-prev-error)
-              ("M-g C-L" . flymake-show-diagnostics-buffer)))
+              ("M-g C-L" . flymake-show-buffer-diagnostics)))
 
 (use-package eldoc
   :ensure nil
@@ -341,20 +341,6 @@
   :config
   (treesit-auto-add-to-auto-mode-alist 'all)
   (global-treesit-auto-mode))
-
-(use-package evil
-  :ensure t
-  :init
-  (setq evil-want-integration t
-	evil-want-keybinding nil
-	evil-undo-system 'undo-tree)
-  :config
-  (evil-mode 1))
-
-(use-package evil-collection
-  :after evil
-  :ensure t
-  :init (evil-collection-init))
 
 (use-package avy
   :ensure t
@@ -383,6 +369,7 @@
 
 (use-package dashboard
   :ensure t
+  :if (< (length command-line-args) 2)
   :config
   (setq initial-buffer-choice (lambda () (get-buffer-create dashboard-buffer-name)))
   (add-hook 'elpaca-after-init-hook #'dashboard-insert-startupify-lists)
@@ -507,6 +494,9 @@
 (use-package sfz-mode
   :defer t
   :ensure t)
+
+;; user
+(load (user-emacs-directory-expand "user.el") 'noerror)
 
 ;; custom
 (setq custom-file (user-emacs-directory-expand "custom.el"))
