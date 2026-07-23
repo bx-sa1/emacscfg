@@ -487,6 +487,38 @@
   :mode (("\\.tex\\'" . LaTeX-mode))
   :hook (LaTeX-mode . flyspell-mode))
 
+(use-package tex
+  :defer t
+  :ensure auctex
+  :mode ("\\.tex\\$" . LaTeX-mode)
+  :custom
+  (TeX-source-correlate-mode t)
+  (TeX-source-correlate-method 'synctax)
+  (TeX-auto-save t)
+  (TeX-parse-self t)
+  (TeX-electric-math (cons "$" "$"))
+  (LaTeX-electric-left-right-brace t)
+  (reftex-plug-into-AUCTeX t)
+  (TeX-view-program-selection '((output-pdf "PDF Tools")))
+  (TeX-source-correlate-start-server t)
+  (TeX-master nil)
+  :hook
+  (LaTeX-mode . (lambda ()
+		  (reftex-mode t)
+		  (flyspell-mode t)
+		  (LaTeX-math-mode t)
+		  (tex-fold-mode 1)
+		  ;; Set Latexmk to be the default compiler
+		  (setq TeX-command-default "LatexMk"))))
+
+(use-package auctex-latexmk
+  :ensure t
+  :after tex
+  :custom
+  (auctex-latexmk-inherit-TeX-PDF-mode t)
+  :config
+  (auctex-latexmk-setup))
+
 ;; user
 (load (user-emacs-directory-expand "user.el") 'noerror)
 
