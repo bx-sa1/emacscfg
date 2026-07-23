@@ -1,6 +1,9 @@
+;;; init.el --- init.el
 ;;; -*- lexical-binding: t; -*-
+;;; Code:
+
 (defun user-emacs-directory-expand (path)
-    "Expand FILE path in user Emacs directory."
+    "Expand FILE PATH in user Emacs directory."
     (expand-file-name path user-emacs-directory))
 (defun bx-sa1/open-init-file ()
   "Open this very file."
@@ -11,15 +14,15 @@
 (add-to-list 'custom-theme-load-path (user-emacs-directory-expand "lisp"))
 
 ;; bootstrap elpaca
-(defvar elpaca-installer-version 0.11)
-(defvar elpaca-directory (user-emacs-directory-expand "elpaca/"))
-(defvar elpaca-builds-directory (user-emacs-directory-expand "builds/"))
-(defvar elpaca-repos-directory (user-emacs-directory-expand "repos/"))
+(defvar elpaca-installer-version 0.12)
+(defvar elpaca-directory (expand-file-name "elpaca/" user-emacs-directory))
+(defvar elpaca-builds-directory (expand-file-name "builds/" elpaca-directory))
+(defvar elpaca-sources-directory (expand-file-name "sources/" elpaca-directory))
 (defvar elpaca-order '(elpaca :repo "https://github.com/progfolio/elpaca.git"
                               :ref nil :depth 1 :inherit ignore
                               :files (:defaults "elpaca-test.el" (:exclude "extensions"))
-                              :build (:not elpaca--activate-package)))
-(let* ((repo  (expand-file-name "elpaca/" elpaca-repos-directory))
+                              :build (:not elpaca-activate)))
+(let* ((repo  (expand-file-name "elpaca/" elpaca-sources-directory))
        (build (expand-file-name "elpaca/" elpaca-builds-directory))
        (order (cdr elpaca-order))
        (default-directory repo))
@@ -49,15 +52,22 @@
     (let ((load-source-file-function nil)) (load "./elpaca-autoloads"))))
 (add-hook 'after-init-hook #'elpaca-process-queues)
 (elpaca `(,@elpaca-order))
-(require 'use-package)
-(setq use-package-always-ensure 1)
+
+;;; Commentary:
+;;
+
 (elpaca elpaca-use-package
   (elpaca-use-package-mode))
+(setq use-package-always-ensure t)
+;; (setq use-package-verbose t)
 
-;; setup
+;; Issue: elpaca #421
+(use-package compat :ensure (:wait t))
+
+;; built-in
 (use-package emacs
   :ensure nil
-  :init
+  :config
   (scroll-bar-mode -1)
   (tool-bar-mode -1)
   ;; (window-divider-mode 1)
@@ -100,12 +110,10 @@
                              (y-or-n-p (format "Directory %s does not exist. Create it?" dir)))
                     (make-directory dir t))))))))
 
-;; packages
-(use-package nerd-icons
-  :ensure t)
-
-(use-package nerd-icons-dired
-  :ensure t)
+(use-package ansi-color
+  :ensure nil
+  :hook ((compilation-filter . ansi-color-compilation-filter)
+	 (comint-output-filter-functions . ansi-color-process-output)))
 
 (use-package dired
   :ensure nil
@@ -138,40 +146,57 @@
 	   ("Proc"       (process))
 	   ("Stars"      (starred-name)))))
   :hook ((ibuffer-mode . (lambda ()
-			   (ibuffer-switch-to-saved-filter-groups "home"))))
+			   (ibuffer-switch-to-saved-filter-groups "home")))))
+(use-package eglot
+  :ensure nil
+  :bind (:map eglot-mode-map
+	      ("C-c r n" . #'eglot-rename)
+	      ("C-c r a" . #'eglot-code-actions)
+	      ("C-c r f" . #'eglot-format))
+  :custom
+  (eglot-autoshutdown t)
+  (eglot-confirm-server-initiated-edits nil))
 
-  )
+(use-package flymake
+  :ensure nil
+  :hook (prog-mode . flymake-mode)
+  :bind (:map flymake-mode-map
+              ("M-g C-N" . flymake-goto-next-error)
+              ("M-g C-P" . flymake-goto-prev-error)
+              ("M-g C-L" . flymake-show-buffer-diagnostics)))
+
+(use-package eldoc
+  :ensure nil
+  :config
+  (global-eldoc-mode))
+
+;; external packages
+
+(use-package nerd-icons)
+
+(use-package nerd-icons-dired)
 
 (use-package ibuffer-sidebar
-  :ensure t
-  :bind (("C-c b" . ibuffer-sidebar-toggle-sidebar))
-  :commands (ibuffer-sidebar-toggle-sidebar))
+  :bind (("C-c b" . ibuffer-sidebar-toggle-sidebar)))
 
 (use-package dired-sidebar
-  :ensure t
   :bind (("C-c d" . dired-sidebar-toggle-sidebar))
-  :commands (dired-sidebar-toggle-sidebar)
-  :init
-  (add-hook 'dired-sidebar-mode-hook
-            (lambda ()
-              (unless (file-remote-p default-directory)
-                (auto-revert-mode))))
+  :hook (dired-sidebar-mode . (lambda ()
+				(unless (file-remote-p default-directory)
+				  (auto-revert-mode))))
   :config
-  (push 'toggle-window-split dired-sidebar-toggle-hidden-commands)
-  (push 'rotate-windows dired-sidebar-toggle-hidden-commands)
-
   (setq dired-sidebar-subtree-line-prefix "__")
   (setq dired-sidebar-theme 'nerd-icons)
   (setq dired-sidebar-use-term-integration t)
-  (setq dired-sidebar-use-custom-font t))
+  (setq dired-sidebar-use-custom-font t)
+  (push 'toggle-window-split dired-sidebar-toggle-hidden-commands)
+  (push 'rotate-windows dired-sidebar-toggle-hidden-commands))
 
 (use-package vertico
-  :ensure t
-  :init
+  :config
   (vertico-mode))
 
 (use-package orderless
-  :ensure t
   :custom
   ;; Configure a custom style dispatcher (see the Consult wiki)
   ;; (orderless-style-dispatchers '(+orderless-consult-dispatch orderless-affix-dispatch))
@@ -182,18 +207,15 @@
   (completion-pcm-leading-wildcard t)) ;; Emacs 31: partial-completion behaves like substring
 
 (use-package marginalia
-  :ensure t
-  :init
+  :config
   (marginalia-mode))
 
 (use-package corfu
-  :ensure t
-  :init
+  :config
   (global-corfu-mode)
   (corfu-popupinfo-mode))
 
 (use-package consult
-  :ensure t
   :bind (;; C-c bindings in `mode-specific-map'
          ("C-c M-x" . consult-mode-command)
          ("C-c h" . consult-history)
@@ -249,15 +271,11 @@
          ("M-r" . consult-history)))               ;; orig. previous-matching-history-element
 
 (use-package embark
-  :ensure t
-
   :bind
   (("C-." . embark-act)         ;; pick some comfortable binding
    ("C-;" . embark-dwim)        ;; good alternative: M-.
    ("C-h B" . embark-bindings)) ;; alternative for `describe-bindings'
-
   :init
-
   ;; Optionally replace the key help with a completing-read interface
   (setq prefix-help-command #'embark-prefix-help-command)
 
@@ -275,35 +293,24 @@
   ;; (add-hook 'context-menu-functions #'embark-context-menu 100)
 
   :config
-
   ;; Hide the mode line of the Embark live/completions buffers
   (add-to-list 'display-buffer-alist
                '("\\`\\*Embark Collect \\(Live\\|Completions\\)\\*"
                  nil
                  (window-parameters (mode-line-format . none)))))
 
-;; Consult users will also want the embark-consult package.
 (use-package embark-consult
-  :ensure t ; only need to install it, embark loads it after consult if found
   :hook
   (embark-collect-mode . consult-preview-at-point-mode))
 
 (use-package cape
-  :ensure t
   :bind ("C-c p" . cape-prefix-map)
   :hook ((completion-at-point-functions . cape-dabbrev)
 	 (completion-at-point-functions . cape-file)))
 
-(use-package eglot
-  :ensure nil
-  :hook (prog-mode . eglot-ensure)
-  :bind (:map eglot-mode-map
-	      ("C-c r n" . #'eglot-rename)
-	      ("C-c r a" . #'eglot-code-actions)
-	      ("C-c r f" . #'eglot-format)))
+
 
 (use-package dape
-  :ensure t
   :hook
   (kill-emacs . dape-breakpoint-save)
   (after-init . dape-breakpoint-load)
@@ -321,21 +328,19 @@
   ;; (dape-cwd-function #'projectile-project-root)
   )
 
-(use-package flymake
-  :ensure nil
-  :hook (prog-mode . flymake-mode)
-  :bind (:map flymake-mode-map
-              ("M-g C-N" . flymake-goto-next-error)
-              ("M-g C-P" . flymake-goto-prev-error)
-              ("M-g C-L" . flymake-show-buffer-diagnostics)))
+(use-package multiple-cursors
+  :bind (("C->" .  'mc/mark-next-like-this)
+	 ("C-<" . 'mc/mark-previous-like-this)
+	 ("C-c C-<" . 'mc/mark-all-like-this)
+	 ("C-S-c C-S-c" . 'mc/edit-lines)))
 
-(use-package eldoc
-  :ensure nil
-  :init
-  (global-eldoc-mode))
+
+
+(use-package yasnippet
+  :config
+  (yas-global-mode))
 
 (use-package treesit-auto
-  :ensure t
   :custom
   (treesit-auto-install 'prompt)
   :config
@@ -343,45 +348,32 @@
   (global-treesit-auto-mode))
 
 (use-package avy
-  :ensure t
   :bind ("M-g c" . avy-goto-char))
 
 (use-package undo-tree
-  :ensure t
   :config
   (setq undo-tree-history-directory-alist `(("." . ,(user-emacs-directory-expand "undo"))))
   (global-undo-tree-mode))
 
 (use-package which-key
-  :ensure t
-  :config
-  (which-key-mode 1))
-
-(use-package base16-theme
-  :ensure t
-  :config
-  (setq base16-theme-256-color-source 'colors)
-  (load-theme 'base16-custom t)) ;;custom theme in lisp/base16-wal-theme.el
+  :config (which-key-mode 1))
 
 (use-package doom-modeline
-  :ensure t
-  :init (doom-modeline-mode 1))
+  :hook (elpaca-after-init . doom-modeline-mode))
 
 (use-package dashboard
-  :ensure t
   :if (< (length command-line-args) 2)
+  :hook ((elpaca-after-init . dashboard-insert-startupify-lists)
+	 (elpaca-after-init . dashboard-initialize)
+	 (server-after-make-frame-hook . dashboard-open))
   :config
   (setq initial-buffer-choice (lambda () (get-buffer-create dashboard-buffer-name)))
-  (add-hook 'elpaca-after-init-hook #'dashboard-insert-startupify-lists)
-  (add-hook 'elpaca-after-init-hook #'dashboard-initialize)
   (dashboard-setup-startup-hook))
 
-(use-package transient
-  :ensure t)
+(use-package transient :disabled)
 
 (use-package ligature
-  :ensure t
-  :init
+  :config
   ;; Enable ligatures in programming modes
   (ligature-set-ligatures 'prog-mode '("www" "**" "***" "**/" "*>" "*/" "\\\\" "\\\\\\" "{-" "::"
                                        ":::" ":=" "!!" "!=" "!==" "-}" "----" "-->" "->" "->>"
@@ -393,20 +385,16 @@
                                        "<*>" "<|" "<|>" "<$" "<$>" "<!--" "<-" "<--" "<->" "<+"
                                        "<+>" "<=" "<==" "<=>" "<=<" "<>" "<<" "<<-" "<<=" "<<<"
                                        "<~" "<~~" "</" "</>" "~@" "~-" "~>" "~~" "~~>" "%%"))
-  :config
   (global-ligature-mode 't))
 
 (use-package magit
-  :after transient
-  :ensure t)
+  :after transient)
 
 ;; langs
 (use-package markdown-mode
-  :ensure t
-  :magic "\\.md\\'")
+  :mode "\\.md\\'")
 
 (use-package obsidian
-  :ensure t
   :config
   (global-obsidian-mode t)
   (obsidian-backlinks-mode t)
@@ -425,17 +413,28 @@
               ("C-c C-b" . obsidian-backlink-jump)))
 
 (use-package rust-mode
-  :defer t
-  :ensure t
   :init
   (setq rust-mode-treesitter-derive t))
 
+(use-package haskell-mode)
+
 (use-package haskell-ts-mode
-  :defer t
-  :ensure t)
+  :config
+  (add-to-list 'eglot-server-programs
+               '(haskell-ts-mode . ("haskell-language-server-wrapper" "--lsp" "--debug")))
+  (plist-put eglot-workspace-configuration
+                           :haskell
+                           '(:formattingProvider "fourmolu"
+						 :plugin (:stan (:global-on :json-false))))
+  :hook
+  (haskell-ts-mode . eglot-ensure)
+  :custom
+  (haskell-ts-font-lock-level 4)
+  (haskell-ts-use-indent t)
+  (haskell-ts-ghci "ghci")
+  (haskell-ts-use-indent t))
 
 (use-package gdscript-mode
-  :defer t
   :ensure (gdscript-mode
              :host github
              :repo "godotengine/emacs-gdscript-mode")
@@ -443,7 +442,6 @@
   (gdscript-eglot-version 4.5))
 
 (use-package sclang
-  :defer t
   :ensure (sclang
 	     :host github
 	     :repo "supercollider/scel"
@@ -459,41 +457,35 @@
 	 ("\\.udo\\'" . csound-mode)))
 
 (use-package extempore-mode
-  :ensure t
-  :defer t
   :mode "\\.xtm\\'"
   :init
   (setq extempore-path "/path/to/extempore/"))
 
 (use-package faust-mode
   :ensure t
-  :defer t
   :mode "\\.dsp\\'"
   :config
   (add-to-list 'eglot-server-programs `(faust-mode . ("faustlsp"))))
 
 (use-package faustine
   :after faust-mode
-  :ensure t
-  :defer t)
-
-(use-package meson-mode
-  :defer t
   :ensure t)
 
+(use-package meson-mode)
+
 (use-package slime
-  :ensure t
-  :hook (lisp-mode . slime-mode)
+  :disabled
   :init
   (setq inferior-lisp-program "sbcl"))
 
-(use-package lua-mode
-  :defer t
-  :ensure t)
+(use-package lua-mode)
 
-(use-package sfz-mode
-  :defer t
-  :ensure t)
+(use-package sfz-mode)
+
+(use-package tex
+  :ensure auctex
+  :mode (("\\.tex\\'" . LaTeX-mode))
+  :hook (LaTeX-mode . flyspell-mode))
 
 ;; user
 (load (user-emacs-directory-expand "user.el") 'noerror)
@@ -502,4 +494,4 @@
 (setq custom-file (user-emacs-directory-expand "custom.el"))
 (add-hook 'elpaca-after-init-hook (lambda () (load custom-file 'noerror)))
 
-;;buffer layout
+;;; init.el ends here
