@@ -5,10 +5,20 @@
 (defun user-emacs-directory-expand (path)
     "Expand FILE PATH in user Emacs directory."
     (expand-file-name path user-emacs-directory))
+
 (defun bx-sa1/open-init-file ()
   "Open this very file."
   (interactive)
   (find-file (expand-file-name "init.el" user-emacs-directory)))
+
+(defun bx-sa1/get-tinty-theme ()
+    (string-trim
+     (with-temp-buffer
+       (let ((err (call-process "bash" nil t nil "-c" "tinty current &> /dev/null && tinty current")))
+	 (when (/= err 0) (insert default-theme)))
+       (buffer-string))))
+
+(defun bx-sa1/set-tinty-theme () (load-theme (intern (bx-sa1/get-tinty-theme)) t))
 
 (add-to-list 'load-path (user-emacs-directory-expand "lisp"))
 (add-to-list 'custom-theme-load-path (user-emacs-directory-expand "lisp"))
@@ -484,12 +494,6 @@
 
 (use-package tex
   :ensure auctex
-  :mode (("\\.tex\\'" . LaTeX-mode))
-  :hook (LaTeX-mode . flyspell-mode))
-
-(use-package tex
-  :defer t
-  :ensure auctex
   :mode ("\\.tex\\$" . LaTeX-mode)
   :custom
   (TeX-source-correlate-mode t)
@@ -518,6 +522,18 @@
   (auctex-latexmk-inherit-TeX-PDF-mode t)
   :config
   (auctex-latexmk-setup))
+
+;; theme
+(use-package base16-theme
+  :ensure nil
+  :demand t
+  :load-path "~/.local/share/tinted-theming/tinty/repos/emacs"
+  :init
+  (add-to-list 'custom-theme-load-path "~/.local/share/tinted-theming/tinty/repos/emacs/build/")
+  (bx-sa1/set-tinty-theme)
+  (add-function :after after-focus-change-function (lambda ()
+					       (when (not (string= (symbol-name (car custom-enabled-themes)) (bx-sa1/get-tinty-theme)))
+						 (bx-sa1/set-tinty-theme)))))
 
 ;; user
 (load (user-emacs-directory-expand "user.el") 'noerror)
